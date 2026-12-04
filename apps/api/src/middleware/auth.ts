@@ -4,7 +4,7 @@ import {
   UnauthorizedError,
   type JobEntity,
   type UserRole,
-} from '@azureflow/domain';
+} from '@cloudpulse/domain';
 import type { ApiEnv } from '../config/env.js';
 import { verifyAccessToken } from '../auth/tokens.js';
 

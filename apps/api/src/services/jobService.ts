@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { hashSubmissionKeyToId } from '@azureflow/azure-adapters';
+import { hashSubmissionKeyToId } from '@cloudpulse/azure-adapters';
 import {
   ConflictError,
   ForbiddenError,
@@ -13,6 +13,7 @@ import {
   type IJobEventRepository,
   type IJobRepository,
   type IQueuePublisher,
+  type IRealtimePublisher,
   type ITelemetryService,
   type JobEntity,
   type JobExecutionEventEntity,
@@ -20,7 +21,7 @@ import {
   type OutboxEntity,
   type PaginatedResult,
   type SubmissionIdempotencyEntity,
-} from '@azureflow/domain';
+} from '@cloudpulse/domain';
 import type { ApiEnv } from '../config/env.js';
 import type { AuthContext } from '../middleware/auth.js';
 import { assertJobOwnership } from '../middleware/auth.js';
@@ -47,6 +48,7 @@ export interface JobRepositories {
   storage: IBlobStorageService;
   telemetry: ITelemetryService;
   queuePublisher?: IQueuePublisher;
+  realtimePublisher?: IRealtimePublisher;
 }
 
 export class JobService {
@@ -55,6 +57,23 @@ export class JobService {
     private readonly env: ApiEnv,
     private readonly uploadsContainer = process.env.AZURE_STORAGE_UPLOADS_CONTAINER ?? 'uploads',
   ) {}
+
+  private async emitRealtime(job: JobEntity): Promise<void> {
+    if (!this.deps.realtimePublisher) return;
+    await this.deps.realtimePublisher
+      .publishJobUpdate({
+        jobId: job.id,
+        userId: job.userId,
+        status: job.status,
+        jobType: job.jobType,
+        priority: job.priority,
+        retryCount: job.retryCount,
+        workerId: job.workerId,
+        correlationId: job.correlationId,
+        timestamp: new Date().toISOString(),
+      })
+      .catch(() => {});
+  }
 
   private computeRequestHash(input: SubmitJobInput, file: UploadedFileInput | null): string {
     const hash = createHash('sha256');
@@ -294,6 +313,7 @@ export class JobService {
         jobType: createdJob.jobType,
         priority: createdJob.priority,
       });
+      await this.emitRealtime(createdJob);
 
       return { job: createdJob, idempotentReplay: false };
     } catch (err) {
@@ -455,6 +475,7 @@ export class JobService {
     });
 
     this.deps.telemetry.trackEvent('job_cancelled', { jobId: updated.id, fromStatus: job.status });
+    await this.emitRealtime(updated);
     return updated;
   }
 
@@ -529,6 +550,7 @@ export class JobService {
       fromStatus: job.status,
       dispatchSeq: nextDispatchSeq,
     });
+    await this.emitRealtime(saved);
 
     return saved;
   }

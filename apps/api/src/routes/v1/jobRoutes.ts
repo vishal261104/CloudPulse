@@ -1,6 +1,6 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import multer from 'multer';
-import { ValidationError } from '@azureflow/domain';
+import { ValidationError } from '@cloudpulse/domain';
 import type { ApiEnv } from '../../config/env.js';
 import { batchSubmitSchema, listJobsQuerySchema } from '../../jobs/schemas.js';
 import { getAuthContext, requireAuth } from '../../middleware/auth.js';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { OutboxDispatchPayload } from '@azureflow/domain';
+import type { OutboxDispatchPayload } from '@cloudpulse/domain';
 import { LocalQueueBus } from '../src/index.js';
 
 function makePayload(overrides: Partial<OutboxDispatchPayload> = {}): OutboxDispatchPayload {

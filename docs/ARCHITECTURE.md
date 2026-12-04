@@ -1,8 +1,7 @@
-# AzureFlow — Phase 1: Revised Architecture & System Design
+# CloudPulse — System Architecture & Design
 
-> **Phase:** 1 — Requirement Analysis & Architecture (Revision 2 — Addressing Review Feedback)  
-> **Status:** Pending Final Architecture Approval (No implementation code written yet)  
-> **Target Runtime:** Node.js 22 LTS, TypeScript 5.x, React 18/19, Azure Cloud Native
+> **Status:** Implemented (Monorepo, Local & Azure Cloud Adapters, Realtime SignalR/SSE, Docker, Bicep & CI/CD)
+> **Target Runtime:** Node.js 22 LTS, TypeScript 5.x, React 18, Azure Cloud Native
 
 ---
 
@@ -21,7 +20,7 @@
 
 ## 1. Complete Architecture
 
-**AzureFlow** is an event-driven, cloud-native distributed job processing and queue management platform built with a **Hexagonal (Ports & Adapters)** architecture.
+**CloudPulse** is an event-driven, cloud-native distributed job processing and queue management platform built with a **Hexagonal (Ports & Adapters)** architecture.
 
 ### Core Architectural Principles
 
@@ -379,7 +378,7 @@ Because `idempotency_records` (PK: `jobId`) and `jobs` (PK: `userId`) reside in 
 ## 7. Repository Structure (Monorepo)
 
 ```text
-azureflow/
+cloudpulse/
 ├── .github/workflows/
 │   ├── ci.yml                          # Lint, typecheck, unit & integration tests
 │   └── cd-azure.yml                    # Build & deploy Bicep, ACA (api), Functions (ops + priority workers), Static/ACA (web)

@@ -1,13 +1,14 @@
 import { randomUUID } from 'node:crypto';
-import { join } from 'node:path';
+import { isAbsolute, join, resolve } from 'node:path';
 import { z } from 'zod';
 import {
   createBlobStorage,
   createQueuePublisher,
+  createRealtimePublisher,
   createRepositories,
-} from '@azureflow/azure-adapters';
-import { createDefaultProcessorRegistry } from '@azureflow/processors';
-import { createLogger, StructuredTelemetryService } from '@azureflow/telemetry';
+} from '@cloudpulse/azure-adapters';
+import { createDefaultProcessorRegistry } from '@cloudpulse/processors';
+import { createLogger, createTelemetryService } from '@cloudpulse/telemetry';
 import { DlqMonitorService } from './ops/dlqMonitor.js';
 import { OutboxDispatcher } from './ops/outboxDispatcher.js';
 import { HeartbeatService } from './runtime/heartbeatService.js';
@@ -44,19 +45,29 @@ export function loadWorkerEnv(raw: Record<string, string | undefined> = process.
   return parsed.data;
 }
 
+function resolveLocalDataDir(configuredDir: string): string {
+  if (isAbsolute(configuredDir)) return configuredDir;
+  const repoRoot = resolve(import.meta.dirname, '../../..');
+  return resolve(repoRoot, configuredDir);
+}
+
 export async function createOpsRuntime(env: WorkerEnv) {
   const logger = createLogger({
-    serviceName: `azureflow-worker-${env.WORKER_PROFILE}`,
+    serviceName: `cloudpulse-worker-${env.WORKER_PROFILE}`,
     level: env.LOG_LEVEL,
   });
-  const telemetry = new StructuredTelemetryService(logger);
+  const telemetry = createTelemetryService(
+    logger,
+    process.env.APPLICATIONINSIGHTS_CONNECTION_STRING,
+  );
+  const localDataDir = resolveLocalDataDir(env.LOCAL_DATA_DIR);
 
   const repositories = await createRepositories({
     dbProvider: env.DB_PROVIDER,
     cosmosEndpoint: process.env.COSMOS_ENDPOINT,
     cosmosKey: process.env.COSMOS_KEY,
     cosmosDatabaseName: process.env.COSMOS_DATABASE_NAME,
-    localPersistPath: join(env.LOCAL_DATA_DIR, 'db.json'),
+    localPersistPath: join(localDataDir, 'db.json'),
   });
 
   const queuePublisher = createQueuePublisher({
@@ -64,6 +75,17 @@ export async function createOpsRuntime(env: WorkerEnv) {
     connectionString: process.env.SERVICEBUS_CONNECTION_STRING,
     fullyQualifiedNamespace: process.env.SERVICEBUS_NAMESPACE,
     topicName: process.env.SERVICEBUS_TOPIC_NAME,
+    localQueuePersistPath: join(localDataDir, 'queue.json'),
+  });
+
+  const apiPort = process.env.API_PORT ?? '4000';
+  const realtimePublisher = createRealtimePublisher({
+    realtimeProvider: env.REALTIME_PROVIDER,
+    signalrConnectionString: process.env.AZURE_SIGNALR_CONNECTION_STRING,
+    signalrHubName: process.env.AZURE_SIGNALR_HUB_NAME,
+    localBridgeEndpointUrl:
+      process.env.API_INTERNAL_REALTIME_URL ??
+      `http://localhost:${apiPort}/api/v1/realtime/local-emit`,
   });
 
   const outboxDispatcher = new OutboxDispatcher({
@@ -79,18 +101,28 @@ export async function createOpsRuntime(env: WorkerEnv) {
     jobEvents: repositories.jobEvents,
     telemetry,
     logger,
+    realtimePublisher,
   });
 
-  return { logger, telemetry, repositories, queuePublisher, outboxDispatcher, dlqMonitor };
+  return {
+    logger,
+    telemetry,
+    repositories,
+    queuePublisher,
+    realtimePublisher,
+    outboxDispatcher,
+    dlqMonitor,
+  };
 }
 
 export async function createWorkerRuntime(env: WorkerEnv) {
   const ops = await createOpsRuntime(env);
+  const localDataDir = resolveLocalDataDir(env.LOCAL_DATA_DIR);
   const storage = createBlobStorage({
     storageProvider: env.STORAGE_PROVIDER,
     connectionString: process.env.AZURE_STORAGE_CONNECTION_STRING,
     accountName: process.env.AZURE_STORAGE_ACCOUNT_NAME,
-    localBlobsDir: join(env.LOCAL_DATA_DIR, 'blobs'),
+    localBlobsDir: join(localDataDir, 'blobs'),
   });
 
   const processorRegistry = createDefaultProcessorRegistry();
@@ -112,6 +144,7 @@ export async function createWorkerRuntime(env: WorkerEnv) {
     idempotency: ops.repositories.idempotency,
     storage,
     queuePublisher: ops.queuePublisher,
+    realtimePublisher: ops.realtimePublisher,
     processorRegistry,
     telemetry: ops.telemetry,
     logger: ops.logger,

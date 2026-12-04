@@ -1,11 +1,11 @@
 {
-  "name": "@azureflow/worker",
+  "name": "@cloudpulse/worker",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "main": "dist/functions/index.js",
   "scripts": {
-    "dev": "tsx watch --conditions=development src/index.ts",
+    "dev": "tsx watch --conditions=development src/localDevRunner.ts",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run"
@@ -13,10 +13,10 @@
   "dependencies": {
     "@azure/functions": "^4.17.1",
     "@azure/functions-extensions-servicebus": "^0.5.2",
-    "@azureflow/azure-adapters": "0.1.0",
-    "@azureflow/domain": "0.1.0",
-    "@azureflow/processors": "0.1.0",
-    "@azureflow/telemetry": "0.1.0",
+    "@cloudpulse/azure-adapters": "0.1.0",
+    "@cloudpulse/domain": "0.1.0",
+    "@cloudpulse/processors": "0.1.0",
+    "@cloudpulse/telemetry": "0.1.0",
     "zod": "^3.24.1"
   }
 }

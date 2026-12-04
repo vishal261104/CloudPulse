@@ -6,7 +6,7 @@ import {
   StorageSharedKeyCredential,
   generateBlobSASQueryParameters,
 } from '@azure/storage-blob';
-import { NotFoundError, TransientError, type IBlobStorageService, type UploadStreamOptions } from '@azureflow/domain';
+import { NotFoundError, TransientError, type IBlobStorageService, type UploadStreamOptions } from '@cloudpulse/domain';
 
 export interface AzureBlobStorageOptions {
   connectionString?: string;
@@ -47,7 +47,9 @@ export class AzureBlobStorageService implements IBlobStorageService {
   async upload(options: UploadStreamOptions): Promise<{ blobPath: string; sizeBytes: number }> {
     try {
       const containerClient = this.client.getContainerClient(options.container);
-      await containerClient.createIfNotExists();
+      if (!(await containerClient.exists())) {
+        await containerClient.createIfNotExists();
+      }
       const blockBlob = containerClient.getBlockBlobClient(options.blobPath);
 
       const buffer = Buffer.isBuffer(options.data)

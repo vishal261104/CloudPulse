@@ -1,5 +1,5 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
-import { NotFoundError, type IQueuePublisher } from '@azureflow/domain';
+import { NotFoundError, type IQueuePublisher } from '@cloudpulse/domain';
 import type { ApiEnv } from '../../config/env.js';
 import { requireAuth } from '../../middleware/auth.js';
 

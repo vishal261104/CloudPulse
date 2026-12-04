@@ -1,5 +1,5 @@
 {
-  "name": "azureflow",
+  "name": "cloudpulse",
   "version": "0.1.0",
   "private": true,
   "description": "Cloud-Based Distributed Job Processing & Queue Management Platform",
@@ -8,16 +8,21 @@
     "packages/*"
   ],
   "scripts": {
-    "build": "tsc -b && npm run build --workspace=@azureflow/web",
-    "typecheck": "tsc -b --dry && npm run typecheck --workspace=@azureflow/web",
+    "dev:api": "npm run dev --workspace=@cloudpulse/api",
+    "dev:worker": "npm run dev --workspace=@cloudpulse/worker",
+    "dev:web": "npm run dev --workspace=@cloudpulse/web",
+    "build": "tsc -b && npm run build --workspace=@cloudpulse/web",
+    "typecheck": "tsc -b --dry && npm run typecheck --workspace=@cloudpulse/web",
     "lint": "eslint .",
     "format:check": "prettier --check \"**/*.{ts,tsx,json,md}\"",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:e2e": "playwright test",
     "clean": "node -e \"const fs=require('fs'); for (const p of ['packages/domain/dist','packages/telemetry/dist','packages/processors/dist','packages/azure-adapters/dist','apps/api/dist','apps/worker/dist','apps/web/dist']) fs.rmSync(p,{recursive:true,force:true});\""
   },
   "devDependencies": {
     "@eslint/js": "^9.16.0",
+    "@playwright/test": "^1.65.2",
     "eslint": "^9.16.0",
     "prettier": "^3.4.2",
     "tsx": "^4.19.2",

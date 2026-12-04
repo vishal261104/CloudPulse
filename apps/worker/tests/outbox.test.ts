@@ -2,14 +2,14 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   LocalQueueBus,
   createRepositories,
-} from '@azureflow/azure-adapters';
+} from '@cloudpulse/azure-adapters';
 import {
   TransientError,
   type IQueuePublisher,
   type JobEntity,
   type OutboxEntity,
-} from '@azureflow/domain';
-import { createLogger, StructuredTelemetryService } from '@azureflow/telemetry';
+} from '@cloudpulse/domain';
+import { createLogger, StructuredTelemetryService } from '@cloudpulse/telemetry';
 import { DlqMonitorService } from '../src/ops/dlqMonitor.js';
 import { OutboxDispatcher } from '../src/ops/outboxDispatcher.js';
 

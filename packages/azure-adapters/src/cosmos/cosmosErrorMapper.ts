@@ -1,4 +1,4 @@
-import { ConflictError, NotFoundError, TransientError } from '@azureflow/domain';
+import { ConflictError, NotFoundError, TransientError } from '@cloudpulse/domain';
 
 interface CosmosLikeError {
   code?: number | string;

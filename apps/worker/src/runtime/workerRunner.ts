@@ -10,18 +10,19 @@ import {
   type IJobEventRepository,
   type IJobRepository,
   type IQueuePublisher,
+  type IRealtimePublisher,
   type ITelemetryService,
   type JobEntity,
   type JobEventType,
   type JobStatus,
   type OutboxDispatchPayload,
-} from '@azureflow/domain';
+} from '@cloudpulse/domain';
 import {
   JobCancelledError,
   LeaseFencedError,
   type ProcessorRegistry,
-} from '@azureflow/processors';
-import { withCorrelation, type AppLogger } from '@azureflow/telemetry';
+} from '@cloudpulse/processors';
+import { withCorrelation, type AppLogger } from '@cloudpulse/telemetry';
 import { LeaseFenceManager } from './leaseFenceManager.js';
 import type { HeartbeatService } from './heartbeatService.js';
 
@@ -44,6 +45,7 @@ export interface WorkerRunnerDeps {
   idempotency: IIdempotencyRepository;
   storage: IBlobStorageService;
   queuePublisher: IQueuePublisher;
+  realtimePublisher?: IRealtimePublisher;
   processorRegistry: ProcessorRegistry;
   telemetry: ITelemetryService;
   logger: AppLogger;
@@ -69,6 +71,23 @@ export class WorkerRunner {
     this.retryMaxDelayMs = deps.retryMaxDelayMs ?? 60_000;
     this.outputsContainer =
       deps.outputsContainer ?? process.env.AZURE_STORAGE_OUTPUTS_CONTAINER ?? 'outputs';
+  }
+
+  private async notifyRealtime(job: JobEntity): Promise<void> {
+    if (!this.deps.realtimePublisher) return;
+    await this.deps.realtimePublisher
+      .publishJobUpdate({
+        jobId: job.id,
+        userId: job.userId,
+        status: job.status,
+        jobType: job.jobType,
+        priority: job.priority,
+        retryCount: job.retryCount,
+        workerId: job.workerId,
+        correlationId: job.correlationId,
+        timestamp: new Date().toISOString(),
+      })
+      .catch(() => {});
   }
 
   private async appendEvent(
@@ -154,6 +173,7 @@ export class WorkerRunner {
           'Job cancelled prior to worker execution',
           null,
         );
+        await this.notifyRealtime(cancelled);
       }
       await actions.complete();
       return 'CANCELLED';
@@ -234,6 +254,7 @@ export class WorkerRunner {
       executionId,
       { leaseEpoch, deliveryCount: msg.deliveryCount },
     );
+    await this.notifyRealtime(processingJob);
 
     this.deps.heartbeat?.incrementActive();
     const abortController = new AbortController();
@@ -336,6 +357,7 @@ export class WorkerRunner {
 
       await this.leaseManager.completeLease(completedJob.id, leaseEpoch, executionId);
       await actions.complete();
+      await this.notifyRealtime(completedJob);
 
       this.deps.heartbeat?.recordSuccess(durationMs);
       this.deps.telemetry.trackMetric('job_processing_duration_ms', durationMs, {
@@ -379,6 +401,7 @@ export class WorkerRunner {
         );
         await this.leaseManager.completeLease(cancelled.id, leaseEpoch, executionId);
         await actions.complete();
+        await this.notifyRealtime(cancelled);
         return 'CANCELLED';
       }
 
@@ -415,6 +438,7 @@ export class WorkerRunner {
         );
         await this.leaseManager.completeLease(failed.id, leaseEpoch, executionId);
         await actions.complete();
+        await this.notifyRealtime(failed);
         this.deps.heartbeat?.recordFailure();
         return 'FAILED';
       }
@@ -500,6 +524,7 @@ export class WorkerRunner {
         );
 
         await actions.complete();
+        await this.notifyRealtime(retrying);
         this.deps.heartbeat?.recordFailure();
         return 'RETRY_SCHEDULED';
       }
@@ -533,6 +558,7 @@ export class WorkerRunner {
       );
       await this.leaseManager.completeLease(deadLettered.id, leaseEpoch, executionId);
       await actions.deadLetter('RetriesExhausted', errMsg);
+      await this.notifyRealtime(deadLettered);
       this.deps.heartbeat?.recordFailure();
       return 'DEAD_LETTERED';
     } finally {

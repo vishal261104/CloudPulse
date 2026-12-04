@@ -1,6 +1,11 @@
 import { PassThrough } from 'node:stream';
 import { describe, expect, it } from 'vitest';
-import { createLogger, StructuredTelemetryService, withCorrelation } from '../src/index.js';
+import {
+  createLogger,
+  createTelemetryService,
+  StructuredTelemetryService,
+  withCorrelation,
+} from '../src/index.js';
 
 describe('Telemetry Logger', () => {
   it('attaches correlationId and redacts sensitive fields', () => {
@@ -37,5 +42,13 @@ describe('Telemetry Logger', () => {
     expect(parsed.telemetryType).toBe('metric');
     expect(parsed.metricName).toBe('job_duration_ms');
     expect(parsed.value).toBe(420);
+  });
+
+  it('falls back to StructuredTelemetryService when App Insights connection string is empty', async () => {
+    const stream = new PassThrough();
+    const logger = createLogger({ serviceName: 'fallback-test', destination: stream });
+    const telemetry = createTelemetryService(logger, '');
+    expect(telemetry).toBeInstanceOf(StructuredTelemetryService);
+    await telemetry.flush();
   });
 });

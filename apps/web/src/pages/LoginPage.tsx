@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Activity } from 'lucide-react';
+import { CloudPulseLogo } from '../components/CloudPulseLogo.tsx';
 import { extractApiErrorMessage } from '../api/client.ts';
 import { useAuth } from '../context/AuthContext.tsx';
 import { useToast } from '../context/ToastContext.tsx';
@@ -39,11 +39,11 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-950 px-4">
-      <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-slate-900/80 p-8 shadow-2xl">
-        <div className="flex items-center gap-2.5 mb-6">
-          <Activity className="h-6 w-6 text-sky-400" />
-          <h1 className="text-xl font-bold text-white">Sign in to AzureFlow</h1>
+    <div className="min-h-screen flex items-center justify-center bg-[#060F1F] px-4">
+      <div className="w-full max-w-md rounded-2xl border border-[#162844] bg-[#0A172E]/90 p-8 shadow-2xl">
+        <div className="mb-6 space-y-2">
+          <CloudPulseLogo size="md" />
+          <h1 className="text-xl font-bold text-white">Sign in to your console</h1>
         </div>
 
         {error && (

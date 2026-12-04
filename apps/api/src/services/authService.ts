@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { hashEmailToUserDocId, normalizeEmail } from '@azureflow/azure-adapters';
+import { hashEmailToUserDocId, normalizeEmail } from '@cloudpulse/azure-adapters';
 import {
   ForbiddenError,
   NotFoundError,
@@ -9,7 +9,7 @@ import {
   type RefreshTokenRecord,
   type UserEntity,
   type UserRole,
-} from '@azureflow/domain';
+} from '@cloudpulse/domain';
 import type { ApiEnv } from '../config/env.js';
 import {
   constantTimeHashEquals,

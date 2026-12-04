@@ -1,5 +1,5 @@
 import jwt, { type SignOptions } from 'jsonwebtoken';
-import { UnauthorizedError, type UserEntity, type UserRole } from '@azureflow/domain';
+import { UnauthorizedError, type UserEntity, type UserRole } from '@cloudpulse/domain';
 import type { ApiEnv } from '../config/env.js';
 
 export interface AccessTokenClaims {

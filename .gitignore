@@ -18,6 +18,9 @@ local.settings.json
 logs/
 *.log
 .local-data/
+.local-data-e2e/
+playwright-report/
+test-results/
 
 # IDE & OS
 .DS_Store

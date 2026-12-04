@@ -9,7 +9,7 @@ export function ProtectedRoute({ requiredRole }: { requiredRole?: UserRole }) {
   if (isLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-950 text-slate-300 text-sm">
-        Restoring AzureFlow session...
+        Restoring CloudPulse session...
       </div>
     );
   }

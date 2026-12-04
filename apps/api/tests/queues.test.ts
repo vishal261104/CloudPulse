@@ -9,7 +9,7 @@ import {
   LocalUserRepository,
   LocalWorkerRepository,
   type RepositorySet,
-} from '@azureflow/azure-adapters';
+} from '@cloudpulse/azure-adapters';
 import { createApp } from '../src/app.js';
 import { loadApiEnv } from '../src/config/env.js';
 

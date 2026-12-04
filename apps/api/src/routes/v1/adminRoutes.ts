@@ -1,5 +1,5 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
-import type { IJobRepository, IUserRepository } from '@azureflow/domain';
+import type { IJobRepository, IUserRepository } from '@cloudpulse/domain';
 import type { ApiEnv } from '../../config/env.js';
 import { listJobsQuerySchema } from '../../jobs/schemas.js';
 import { requireAuth, requireRole } from '../../middleware/auth.js';

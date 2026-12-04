@@ -1,5 +1,5 @@
 {
-  "name": "@azureflow/telemetry",
+  "name": "@cloudpulse/telemetry",
   "version": "0.1.0",
   "type": "module",
   "main": "./dist/index.js",
@@ -17,7 +17,9 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@azureflow/domain": "*",
+    "@azure/monitor-opentelemetry": "^1.21.0",
+    "@cloudpulse/domain": "*",
+    "@opentelemetry/api": "^1.10.0",
     "pino": "^9.5.0"
   }
 }

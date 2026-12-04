@@ -1,7 +1,7 @@
 import { PDFDocument } from 'pdf-lib';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
-import { PermanentError, type JobEntity } from '@azureflow/domain';
+import { PermanentError, type JobEntity } from '@cloudpulse/domain';
 import {
   JobCancelledError,
   createDefaultProcessorRegistry,
@@ -72,7 +72,7 @@ describe('All 5 Job Processors', () => {
   it('processes PDF_PROCESSING watermark and metadata extraction, rejecting corrupt PDFs', async () => {
     const doc = await PDFDocument.create();
     doc.addPage([400, 400]);
-    doc.setTitle('AzureFlow Test');
+    doc.setTitle('CloudPulse Test');
     const pdfBuf = Buffer.from(await doc.save());
 
     const proc = registry.get('PDF_PROCESSING');
@@ -86,7 +86,7 @@ describe('All 5 Job Processors', () => {
       makeCtx(makeJob('PDF_PROCESSING', { operation: 'metadata' }), pdfBuf),
     );
     const metaJson = JSON.parse(metaRes.outputBuffer.toString('utf8'));
-    expect(metaJson.title).toBe('AzureFlow Test');
+    expect(metaJson.title).toBe('CloudPulse Test');
     expect(metaJson.pageCount).toBe(1);
 
     await expect(

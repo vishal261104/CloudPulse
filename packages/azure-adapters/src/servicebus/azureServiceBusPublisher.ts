@@ -12,7 +12,7 @@ import {
   type OutboxDispatchPayload,
   type QueueMessageOptions,
   type QueueRuntimeMetrics,
-} from '@azureflow/domain';
+} from '@cloudpulse/domain';
 import { PRIORITY_SUBSCRIPTIONS } from '../local/localQueue.js';
 
 export interface AzureServiceBusOptions {
@@ -30,16 +30,16 @@ export class AzureServiceBusPublisher implements IQueuePublisher {
   constructor(options: AzureServiceBusOptions) {
     this.topicName = options.topicName ?? 'jobs-dispatch';
 
-    if (options.fullyQualifiedNamespace) {
+    if (options.connectionString) {
+      this.client = new ServiceBusClient(options.connectionString);
+      this.adminClient = new ServiceBusAdministrationClient(options.connectionString);
+    } else if (options.fullyQualifiedNamespace) {
       const credential = new DefaultAzureCredential();
       this.client = new ServiceBusClient(options.fullyQualifiedNamespace, credential);
       this.adminClient = new ServiceBusAdministrationClient(
         options.fullyQualifiedNamespace,
         credential,
       );
-    } else if (options.connectionString) {
-      this.client = new ServiceBusClient(options.connectionString);
-      this.adminClient = new ServiceBusAdministrationClient(options.connectionString);
     } else {
       throw new Error(
         'Either SERVICEBUS_NAMESPACE (Managed Identity) or SERVICEBUS_CONNECTION_STRING is required when QUEUE_PROVIDER=servicebus',

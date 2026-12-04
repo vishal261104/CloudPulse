@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
-import { Activity, ArrowRight, Cpu, Layers, Lock, RefreshCw, Zap } from 'lucide-react';
+import { ArrowRight, Cpu, Layers, Lock, RefreshCw, Zap } from 'lucide-react';
+import { CloudPulseLogo } from '../components/CloudPulseLogo.tsx';
 import { useAuth } from '../context/AuthContext.tsx';
 
 const FEATURES = [
@@ -33,17 +34,14 @@ export function LandingPage() {
   const { user } = useAuth();
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
-      <header className="border-b border-slate-800/80 px-6 py-4 flex items-center justify-between max-w-7xl w-full mx-auto">
-        <div className="flex items-center gap-2.5">
-          <Activity className="h-6 w-6 text-sky-400" />
-          <span className="text-lg font-bold tracking-tight text-white">AzureFlow</span>
-        </div>
+    <div className="min-h-screen bg-[#060F1F] text-slate-100 flex flex-col">
+      <header className="border-b border-[#162844] px-6 py-4 flex items-center justify-between max-w-7xl w-full mx-auto">
+        <CloudPulseLogo size="md" />
         <div className="flex items-center gap-3">
           {user ? (
             <Link
               to="/dashboard"
-              className="inline-flex items-center gap-2 rounded-lg bg-sky-500 px-4 py-2 text-sm font-medium text-slate-950 hover:bg-sky-400"
+              className="inline-flex items-center gap-2 rounded-lg bg-cyan-400 px-4 py-2 text-sm font-semibold text-[#060F1F] hover:bg-cyan-300"
             >
               Open Dashboard
               <ArrowRight className="h-4 w-4" />
@@ -58,7 +56,7 @@ export function LandingPage() {
               </Link>
               <Link
                 to="/register"
-                className="inline-flex items-center gap-2 rounded-lg bg-sky-500 px-4 py-2 text-sm font-medium text-slate-950 hover:bg-sky-400"
+                className="inline-flex items-center gap-2 rounded-lg bg-cyan-400 px-4 py-2 text-sm font-semibold text-[#060F1F] hover:bg-cyan-300"
               >
                 Get Started
                 <ArrowRight className="h-4 w-4" />
@@ -76,7 +74,7 @@ export function LandingPage() {
           </div>
           <h1 className="text-4xl sm:text-5xl font-bold tracking-tight text-white leading-tight">
             Asynchronous workloads,{' '}
-            <span className="text-sky-400">engineered for fault tolerance.</span>
+            <span className="text-cyan-400">engineered for fault tolerance.</span>
           </h1>
           <p className="mt-5 text-base sm:text-lg text-slate-400 leading-relaxed">
             Submit compute-intensive PDF, image, CSV, email, and transformation tasks through a
@@ -86,7 +84,7 @@ export function LandingPage() {
           <div className="mt-8 flex flex-wrap gap-4">
             <Link
               to={user ? '/jobs/new' : '/register'}
-              className="inline-flex items-center gap-2 rounded-lg bg-sky-500 px-5 py-3 text-sm font-semibold text-slate-950 hover:bg-sky-400"
+              className="inline-flex items-center gap-2 rounded-lg bg-cyan-400 px-5 py-3 text-sm font-semibold text-[#060F1F] hover:bg-cyan-300"
             >
               {user ? 'Submit a Job' : 'Create Free Account'}
               <ArrowRight className="h-4 w-4" />

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { JOB_PRIORITIES, JOB_STATUSES, JOB_TYPES, type JobType } from '@azureflow/domain';
+import { JOB_PRIORITIES, JOB_STATUSES, JOB_TYPES, type JobType } from '@cloudpulse/domain';
 
 export const pdfPayloadSchema = z.object({
   operation: z

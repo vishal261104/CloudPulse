@@ -1,0 +1,68 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: cloudpulse-api
+    ports:
+      - "4000:4000"
+    environment:
+      NODE_ENV: development
+      LOG_LEVEL: info
+      API_PORT: 4000
+      CORS_ORIGIN: http://localhost:5173,http://localhost:8080
+      DB_PROVIDER: local
+      QUEUE_PROVIDER: local
+      STORAGE_PROVIDER: local
+      REALTIME_PROVIDER: local
+      SECRETS_PROVIDER: env
+      LOCAL_DATA_DIR: /app/.local-data
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-dev-access-secret-change-in-production-min-32-chars}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-dev-refresh-secret-change-in-production-min-32-chars}
+      COOKIE_SECURE: "false"
+    volumes:
+      - cloudpulse_local_data:/app/.local-data
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  worker:
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+      target: local-runner
+    container_name: cloudpulse-worker
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      NODE_ENV: development
+      LOG_LEVEL: info
+      WORKER_PROFILE: all
+      DB_PROVIDER: local
+      QUEUE_PROVIDER: local
+      STORAGE_PROVIDER: local
+      REALTIME_PROVIDER: local
+      LOCAL_DATA_DIR: /app/.local-data
+      API_INTERNAL_REALTIME_URL: http://api:4000/api/v1/realtime/local-emit
+    volumes:
+      - cloudpulse_local_data:/app/.local-data
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        VITE_API_BASE_URL: /api/v1
+        VITE_REALTIME_PROVIDER: local
+    container_name: cloudpulse-web
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+
+volumes:
+  cloudpulse_local_data:

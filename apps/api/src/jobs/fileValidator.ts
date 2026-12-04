@@ -1,4 +1,4 @@
-import { ValidationError, type JobType } from '@azureflow/domain';
+import { ValidationError, type JobType } from '@cloudpulse/domain';
 
 export interface UploadedFileInput {
   originalName: string;

@@ -1,5 +1,5 @@
 {
-  "name": "@azureflow/api",
+  "name": "@cloudpulse/api",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -10,9 +10,9 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@azureflow/azure-adapters": "0.1.0",
-    "@azureflow/domain": "0.1.0",
-    "@azureflow/telemetry": "0.1.0",
+    "@cloudpulse/azure-adapters": "0.1.0",
+    "@cloudpulse/domain": "0.1.0",
+    "@cloudpulse/telemetry": "0.1.0",
     "bcryptjs": "^3.0.3",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.5",

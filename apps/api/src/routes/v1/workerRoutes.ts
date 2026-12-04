@@ -1,5 +1,5 @@
 import { Router, type NextFunction, type Request, type Response } from 'express';
-import { NotFoundError, type IWorkerRepository, type WorkerEntity } from '@azureflow/domain';
+import { NotFoundError, type IWorkerRepository, type WorkerEntity } from '@cloudpulse/domain';
 import type { ApiEnv } from '../../config/env.js';
 import { requireAuth } from '../../middleware/auth.js';
 

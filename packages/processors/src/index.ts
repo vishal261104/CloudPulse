@@ -1,4 +1,4 @@
-import { PermanentError, ValidationError, type JobEntity, type JobType } from '@azureflow/domain';
+import { PermanentError, ValidationError, type JobEntity, type JobType } from '@cloudpulse/domain';
 import { BulkEmailSimulationProcessor } from './bulkEmailProcessor.js';
 import { CsvProcessor } from './csvProcessor.js';
 import { FileTransformProcessor } from './fileTransformProcessor.js';

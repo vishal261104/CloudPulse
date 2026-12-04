@@ -4,7 +4,7 @@ import {
   messageBodyAsJson,
   type ServiceBusMessageContext,
 } from '@azure/functions-extensions-servicebus';
-import type { OutboxDispatchPayload } from '@azureflow/domain';
+import type { OutboxDispatchPayload } from '@cloudpulse/domain';
 import type { DlqMonitorService } from '../ops/dlqMonitor.js';
 
 const DLQ_SUBSCRIPTIONS = [

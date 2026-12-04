@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { NotFoundError, type IBlobStorageService, type UploadStreamOptions } from '@azureflow/domain';
+import { NotFoundError, type IBlobStorageService, type UploadStreamOptions } from '@cloudpulse/domain';
 
 async function streamToBuffer(stream: NodeJS.ReadableStream): Promise<Buffer> {
   const chunks: Buffer[] = [];

@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { ContainerRequest, CosmosClient, Database } from '@azure/cosmos';
-import { ValidationError } from '@azureflow/domain';
+import { ValidationError } from '@cloudpulse/domain';
 
 export const COSMOS_CONTAINERS = {
   USERS: 'users',

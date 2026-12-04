@@ -4,7 +4,7 @@ import {
   messageBodyAsJson,
   type ServiceBusMessageContext,
 } from '@azure/functions-extensions-servicebus';
-import type { JobPriority, OutboxDispatchPayload } from '@azureflow/domain';
+import type { JobPriority, OutboxDispatchPayload } from '@cloudpulse/domain';
 import type { WorkerRunner } from '../runtime/workerRunner.js';
 
 const PRIORITY_TRIGGERS: Array<{

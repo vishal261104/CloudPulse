@@ -10,8 +10,8 @@ import {
   LocalWorkerRepository,
   hashEmailToUserDocId,
   type RepositorySet,
-} from '@azureflow/azure-adapters';
-import { ConflictError } from '@azureflow/domain';
+} from '@cloudpulse/azure-adapters';
+import { ConflictError } from '@cloudpulse/domain';
 import { createApp } from '../src/app.js';
 import { hashPassword } from '../src/auth/password.js';
 import { signAccessToken } from '../src/auth/tokens.js';

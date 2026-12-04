@@ -11,7 +11,7 @@ import { createAuthRateLimiter } from '../../middleware/rateLimit.js';
 import { validateBody } from '../../middleware/validate.js';
 import type { AuthService } from '../../services/authService.js';
 
-export const REFRESH_COOKIE_NAME = 'azureflow_refresh_token';
+export const REFRESH_COOKIE_NAME = 'cloudpulse_refresh_token';
 
 function setRefreshCookie(res: Response, refreshToken: string, env: ApiEnv): void {
   res.cookie(REFRESH_COOKIE_NAME, refreshToken, {

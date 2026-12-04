@@ -13,6 +13,8 @@ export function SubmitJobPage() {
   const queryClient = useQueryClient();
   const { pushToast } = useToast();
 
+  const [mode, setMode] = useState<'single' | 'batch'>('single');
+  const [batchCount, setBatchCount] = useState(3);
   const [jobName, setJobName] = useState('');
   const [jobType, setJobType] = useState<JobType>('PDF_PROCESSING');
   const [priority, setPriority] = useState<JobPriority>('NORMAL');
@@ -31,11 +33,11 @@ export function SubmitJobPage() {
   const [csvOp, setCsvOp] = useState('normalize');
   const [csvInline, setCsvInline] = useState('department,amount\neng,120\nsales,80');
   const [emailRecipients, setEmailRecipients] = useState('alice@example.com, bob@example.com');
-  const [emailSubject, setEmailSubject] = useState('AzureFlow Monthly Digest');
-  const [emailBody, setEmailBody] = useState('Hello from AzureFlow distributed worker!');
+  const [emailSubject, setEmailSubject] = useState('CloudPulse Monthly Digest');
+  const [emailBody, setEmailBody] = useState('Hello from CloudPulse distributed worker!');
   const [emailFailRate, setEmailFailRate] = useState(0);
   const [txFormat, setTxFormat] = useState<'json' | 'ndjson' | 'csv' | 'txt' | 'base64'>('json');
-  const [txInline, setTxInline] = useState('AzureFlow line 1\nAzureFlow line 2');
+  const [txInline, setTxInline] = useState('CloudPulse line 1\nCloudPulse line 2');
   const [txUppercase, setTxUppercase] = useState(false);
 
   const mutation = useMutation({
@@ -81,6 +83,19 @@ export function SubmitJobPage() {
 
       const isoScheduled = scheduledAt ? new Date(scheduledAt).toISOString() : undefined;
 
+      if (mode === 'batch') {
+        const items = Array.from({ length: batchCount }, (_, idx) => ({
+          jobType,
+          jobName: `${jobName.trim()}-${idx + 1}`,
+          priority,
+          maxRetries,
+          ...(isoScheduled ? { scheduledAt: isoScheduled } : {}),
+          payload,
+        }));
+        const batchRes = await jobsApi.submitBatch(items, idempotencyKey || undefined);
+        return { batch: batchRes, single: null };
+      }
+
       if (file) {
         const formData = new FormData();
         formData.append('jobType', jobType);
@@ -90,10 +105,11 @@ export function SubmitJobPage() {
         if (isoScheduled) formData.append('scheduledAt', isoScheduled);
         formData.append('payload', JSON.stringify(payload));
         formData.append('file', file);
-        return jobsApi.submitMultipart(formData, idempotencyKey || undefined);
+        const singleRes = await jobsApi.submitMultipart(formData, idempotencyKey || undefined);
+        return { single: singleRes, batch: null };
       }
 
-      return jobsApi.submitJson(
+      const singleRes = await jobsApi.submitJson(
         {
           jobType,
           jobName,
@@ -104,15 +120,27 @@ export function SubmitJobPage() {
         },
         idempotencyKey || undefined,
       );
+      return { single: singleRes, batch: null };
     },
     onSuccess: (res) => {
       queryClient.invalidateQueries({ queryKey: ['jobs'] });
-      pushToast({
-        title: res.idempotentReplay ? 'Idempotent replay returned existing job' : 'Job queued',
-        description: `Job ${res.job.id} (${res.job.status})`,
-        variant: 'success',
-      });
-      navigate(`/jobs/${res.job.id}`);
+      if (res.batch) {
+        pushToast({
+          title: `Batch queued (${res.batch.count} jobs)`,
+          description: `Dispatched ${res.batch.count} ${jobType} jobs`,
+          variant: 'success',
+        });
+        navigate('/jobs');
+        return;
+      }
+      if (res.single) {
+        pushToast({
+          title: res.single.idempotentReplay ? 'Idempotent replay returned existing job' : 'Job queued',
+          description: `Job ${res.single.job.id} (${res.single.job.status})`,
+          variant: 'success',
+        });
+        navigate(`/jobs/${res.single.job.id}`);
+      }
     },
   });
 
@@ -131,8 +159,13 @@ export function SubmitJobPage() {
       return;
     }
 
-    if ((jobType === 'PDF_PROCESSING' || jobType === 'IMAGE_COMPRESSION') && !file) {
+    if (mode === 'single' && (jobType === 'PDF_PROCESSING' || jobType === 'IMAGE_COMPRESSION') && !file) {
       setValidationError(`${jobType} requires an uploaded file.`);
+      return;
+    }
+
+    if (mode === 'batch' && (jobType === 'PDF_PROCESSING' || jobType === 'IMAGE_COMPRESSION')) {
+      setValidationError('Batch mode supports inline JSON payloads (CSV, Bulk Email, or File Transformation).');
       return;
     }
 
@@ -141,14 +174,47 @@ export function SubmitJobPage() {
 
   return (
     <div className="max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-          Submit Distributed Job
-        </h1>
-        <p className="text-sm text-slate-500 dark:text-slate-400">
-          Jobs are persisted atomically with an outbox event and dispatched asynchronously to worker
-          pools.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+            Submit Distributed Job
+          </h1>
+          <p className="text-sm text-slate-500 dark:text-slate-400">
+            Jobs are persisted atomically with an outbox event and dispatched asynchronously to worker
+            pools.
+          </p>
+        </div>
+
+        <div className="inline-flex rounded-lg border border-slate-300 dark:border-slate-700 p-0.5 text-xs font-medium">
+          <button
+            type="button"
+            onClick={() => setMode('single')}
+            className={`rounded-md px-3 py-1.5 transition-colors ${
+              mode === 'single'
+                ? 'bg-cyan-500 text-slate-950 font-semibold'
+                : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+            }`}
+          >
+            Single Job
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMode('batch');
+              setFile(null);
+              if (jobType === 'PDF_PROCESSING' || jobType === 'IMAGE_COMPRESSION') {
+                setJobType('CSV_PROCESSING');
+              }
+            }}
+            className={`rounded-md px-3 py-1.5 transition-colors ${
+              mode === 'batch'
+                ? 'bg-cyan-500 text-slate-950 font-semibold'
+                : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+            }`}
+          >
+            Batch Submit
+          </button>
+        </div>
       </div>
 
       {(validationError || mutation.isError) && (
@@ -190,13 +256,34 @@ export function SubmitJobPage() {
               }}
               className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm focus:border-sky-500 focus:outline-none"
             >
-              <option value="PDF_PROCESSING">PDF Processing</option>
-              <option value="IMAGE_COMPRESSION">Image Compression</option>
+              <option value="PDF_PROCESSING" disabled={mode === 'batch'}>
+                PDF Processing{mode === 'batch' ? ' (Single only)' : ''}
+              </option>
+              <option value="IMAGE_COMPRESSION" disabled={mode === 'batch'}>
+                Image Compression{mode === 'batch' ? ' (Single only)' : ''}
+              </option>
               <option value="CSV_PROCESSING">CSV Processing</option>
               <option value="BULK_EMAIL_SIMULATION">Bulk Email Simulation</option>
               <option value="FILE_TRANSFORMATION">File Transformation</option>
             </select>
           </div>
+
+          {mode === 'batch' && (
+            <div className="sm:col-span-2">
+              <label htmlFor="batch-count" className="block text-xs font-medium text-slate-500 dark:text-slate-300 mb-1.5">
+                Batch Size (2–20 identical template jobs)
+              </label>
+              <input
+                id="batch-count"
+                type="number"
+                min={2}
+                max={20}
+                value={batchCount}
+                onChange={(e) => setBatchCount(Math.min(20, Math.max(2, Number(e.target.value) || 2)))}
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3.5 py-2 text-sm focus:border-sky-500 focus:outline-none"
+              />
+            </div>
+          )}
 
           <div>
             <label htmlFor="job-priority" className="block text-xs font-medium text-slate-500 dark:text-slate-300 mb-1.5">
@@ -440,7 +527,7 @@ export function SubmitJobPage() {
             </div>
           )}
 
-          {jobType !== 'BULK_EMAIL_SIMULATION' && (
+          {mode === 'single' && jobType !== 'BULK_EMAIL_SIMULATION' && (
             <div>
               <label className="block text-xs font-medium mb-1.5">
                 Input File{' '}
@@ -497,9 +584,13 @@ export function SubmitJobPage() {
           <button
             type="submit"
             disabled={mutation.isPending}
-            className="rounded-lg bg-sky-500 px-5 py-2 text-sm font-semibold text-slate-950 hover:bg-sky-400 disabled:opacity-50"
+            className="rounded-lg bg-cyan-400 px-5 py-2 text-sm font-semibold text-slate-950 hover:bg-cyan-300 disabled:opacity-50"
           >
-            {mutation.isPending ? 'Submitting...' : 'Submit Job'}
+            {mutation.isPending
+              ? 'Submitting...'
+              : mode === 'batch'
+                ? `Submit Batch (${batchCount} Jobs)`
+                : 'Submit Job'}
           </button>
         </div>
       </form>

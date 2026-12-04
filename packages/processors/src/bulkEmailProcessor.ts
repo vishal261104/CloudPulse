@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PermanentError, TransientError } from '@azureflow/domain';
+import { PermanentError, TransientError } from '@cloudpulse/domain';
 import { checkCancellationOrAbort } from './errors.js';
 import type { IJobProcessor, ProcessorContext, ProcessorResult } from './index.js';
 

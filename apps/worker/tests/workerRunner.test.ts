@@ -3,19 +3,19 @@ import {
   LocalBlobStorageService,
   LocalQueueBus,
   createRepositories,
-} from '@azureflow/azure-adapters';
+} from '@cloudpulse/azure-adapters';
 import {
   TransientError,
   type ExecutionLeaseEntity,
   type JobEntity,
   type OutboxEntity,
-} from '@azureflow/domain';
+} from '@cloudpulse/domain';
 import {
   ProcessorRegistry,
   createDefaultProcessorRegistry,
   type IJobProcessor,
-} from '@azureflow/processors';
-import { createLogger, StructuredTelemetryService } from '@azureflow/telemetry';
+} from '@cloudpulse/processors';
+import { createLogger, StructuredTelemetryService } from '@cloudpulse/telemetry';
 import { HeartbeatService } from '../src/runtime/heartbeatService.js';
 import { WorkerRunner, type MessageSettlementActions } from '../src/runtime/workerRunner.js';
 

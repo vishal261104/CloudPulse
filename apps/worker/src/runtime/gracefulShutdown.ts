@@ -1,5 +1,5 @@
-import type { ITelemetryService } from '@azureflow/domain';
-import type { AppLogger } from '@azureflow/telemetry';
+import type { ITelemetryService } from '@cloudpulse/domain';
+import type { AppLogger } from '@cloudpulse/telemetry';
 import type { HeartbeatService } from './heartbeatService.js';
 
 export interface GracefulShutdownOptions {

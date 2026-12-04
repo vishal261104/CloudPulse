@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { executionLeaseDocId } from '@azureflow/azure-adapters';
+import { executionLeaseDocId } from '@cloudpulse/azure-adapters';
 import {
   ConflictError,
   type ExecutionLeaseEntity,
   type IIdempotencyRepository,
-} from '@azureflow/domain';
+} from '@cloudpulse/domain';
 
 export type LeaseAcquireResult =
   | {

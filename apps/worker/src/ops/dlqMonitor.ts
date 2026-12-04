@@ -4,10 +4,11 @@ import {
   JobStateMachine,
   type IJobEventRepository,
   type IJobRepository,
+  type IRealtimePublisher,
   type ITelemetryService,
   type OutboxDispatchPayload,
-} from '@azureflow/domain';
-import { withCorrelation, type AppLogger } from '@azureflow/telemetry';
+} from '@cloudpulse/domain';
+import { withCorrelation, type AppLogger } from '@cloudpulse/telemetry';
 
 export interface DeadLetterMessageInput {
   payload: OutboxDispatchPayload;
@@ -28,6 +29,7 @@ export class DlqMonitorService {
       jobEvents: IJobEventRepository;
       telemetry: ITelemetryService;
       logger: AppLogger;
+      realtimePublisher?: IRealtimePublisher;
     },
   ) {}
 
@@ -110,6 +112,21 @@ export class DlqMonitorService {
       reason,
       priority: payload.priority,
     });
+    if (this.deps.realtimePublisher) {
+      await this.deps.realtimePublisher
+        .publishJobUpdate({
+          jobId: job.id,
+          userId: job.userId,
+          status: 'DEAD_LETTERED',
+          jobType: job.jobType,
+          priority: job.priority,
+          retryCount: job.retryCount,
+          workerId: job.workerId,
+          correlationId: payload.correlationId,
+          timestamp: nowIso,
+        })
+        .catch(() => {});
+    }
     log.warn({ reason }, 'Marked job as DEAD_LETTERED from Service Bus DLQ');
     return { jobId: job.id, action: 'MARKED_DEAD_LETTERED' };
   }

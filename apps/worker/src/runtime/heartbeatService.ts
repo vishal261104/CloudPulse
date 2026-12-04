@@ -1,5 +1,5 @@
 import os from 'node:os';
-import type { IWorkerRepository, JobType, WorkerEntity, WorkerStatus } from '@azureflow/domain';
+import type { IWorkerRepository, JobType, WorkerEntity, WorkerStatus } from '@cloudpulse/domain';
 
 export class HeartbeatService {
   private timer: NodeJS.Timeout | null = null;

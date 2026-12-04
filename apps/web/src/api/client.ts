@@ -189,6 +189,24 @@ export const jobsApi = {
     );
     return data;
   },
+  submitBatch: async (
+    jobs: Array<{
+      jobType: JobType;
+      jobName: string;
+      priority: JobPriority;
+      scheduledAt?: string;
+      maxRetries?: number;
+      payload: Record<string, unknown>;
+    }>,
+    idempotencyKey?: string,
+  ) => {
+    const { data } = await apiClient.post<{ jobs: Job[]; count: number }>(
+      '/jobs/batch',
+      { jobs },
+      { headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {} },
+    );
+    return data;
+  },
   cancel: async (id: string) => {
     const { data } = await apiClient.post<{ job: Job }>(`/jobs/${id}/cancel`);
     return data.job;
@@ -230,6 +248,17 @@ export const workersApi = {
     );
     return data;
   },
+};
+
+export const realtimeApi = {
+  negotiate: async () => {
+    const { data } = await apiClient.post<
+      | { provider: 'signalr'; url: string; accessToken: string }
+      | { provider: 'local'; eventsUrl: string }
+    >('/realtime/negotiate');
+    return data;
+  },
+  getApiBaseUrl: () => API_BASE_URL,
 };
 
 export const adminApi = {

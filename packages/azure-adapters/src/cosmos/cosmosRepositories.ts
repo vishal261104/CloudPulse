@@ -15,7 +15,7 @@ import {
   type SubmissionIdempotencyEntity,
   type UserEntity,
   type WorkerEntity,
-} from '@azureflow/domain';
+} from '@cloudpulse/domain';
 import { getCosmosStatusCode, mapCosmosError } from './cosmosErrorMapper.js';
 import {
   assertValidCosmosId,

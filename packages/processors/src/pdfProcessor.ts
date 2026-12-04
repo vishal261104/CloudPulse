@@ -1,6 +1,6 @@
 import { PDFDocument, StandardFonts, degrees, rgb } from 'pdf-lib';
 import { z } from 'zod';
-import { PermanentError } from '@azureflow/domain';
+import { PermanentError } from '@cloudpulse/domain';
 import { checkCancellationOrAbort } from './errors.js';
 import type { IJobProcessor, ProcessorContext, ProcessorResult } from './index.js';
 
@@ -49,7 +49,7 @@ export class PdfProcessor implements IJobProcessor {
     await ctx.reportProgress(35, `Loaded PDF (${pages.length} page(s))`);
 
     if (config.operation === 'watermark' || config.operation === 'extract_text_and_watermark') {
-      const watermark = config.watermarkText ?? 'AZUREFLOW PROCESSED';
+      const watermark = config.watermarkText ?? 'CLOUDPULSE PROCESSED';
       const font = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
 
       for (let i = 0; i < pages.length; i++) {

@@ -8,7 +8,7 @@ import {
   type JobEntity,
   type OutboxEntity,
   type UserEntity,
-} from '@azureflow/domain';
+} from '@cloudpulse/domain';
 import {
   assertValidCosmosId,
   COSMOS_CONTAINER_DEFINITIONS,

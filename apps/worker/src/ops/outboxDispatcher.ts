@@ -10,8 +10,8 @@ import {
   type IQueuePublisher,
   type ITelemetryService,
   type OutboxEntity,
-} from '@azureflow/domain';
-import { withCorrelation, type AppLogger } from '@azureflow/telemetry';
+} from '@cloudpulse/domain';
+import { withCorrelation, type AppLogger } from '@cloudpulse/telemetry';
 
 export interface OutboxDispatcherOptions {
   maxPublishRetriesInInvocation?: number;

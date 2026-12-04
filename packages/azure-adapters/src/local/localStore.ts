@@ -17,7 +17,7 @@ import {
   type SubmissionIdempotencyEntity,
   type UserEntity,
   type WorkerEntity,
-} from '@azureflow/domain';
+} from '@cloudpulse/domain';
 import {
   assertValidCosmosId,
   executionLeaseDocId,
@@ -53,13 +53,25 @@ export class LocalStoreDatabase {
   >();
 
   constructor(private readonly persistFilePath?: string) {
-    if (this.persistFilePath && existsSync(this.persistFilePath)) {
+    this.syncFromDisk();
+  }
+
+  private syncFromDisk(): void {
+    if (!this.persistFilePath || !existsSync(this.persistFilePath)) return;
+    try {
       const raw = JSON.parse(readFileSync(this.persistFilePath, 'utf8')) as SerializedLocalStore;
+      this.users.clear();
+      this.jobs.clear();
+      this.events.clear();
+      this.workers.clear();
+      this.idempotency.clear();
       raw.users?.forEach(([k, v]) => this.users.set(k, v));
       raw.jobs?.forEach(([k, v]) => this.jobs.set(k, v));
       raw.events?.forEach(([k, v]) => this.events.set(k, v));
       raw.workers?.forEach(([k, v]) => this.workers.set(k, v));
       raw.idempotency?.forEach(([k, v]) => this.idempotency.set(k, v));
+    } catch {
+      // Ignore transient concurrent write/read race in local file dev mode
     }
   }
 
@@ -91,6 +103,7 @@ export class LocalStoreDatabase {
 
   // --- Users ---
   getUser(id: string): UserEntity | null {
+    this.syncFromDisk();
     const rec = this.users.get(id);
     if (!rec || this.isExpired(rec)) {
       this.users.delete(id);
@@ -204,12 +217,14 @@ export class LocalStoreDatabase {
   }
 
   getJob(jobId: string, userId: string): JobEntity | null {
+    this.syncFromDisk();
     const rec = this.jobs.get(this.jobCompositeKey(userId, jobId));
     if (!rec || this.isExpired(rec) || rec.doc.docType !== 'JOB') return null;
     return structuredClone(rec.doc);
   }
 
   getJobAdmin(jobId: string): JobEntity | null {
+    this.syncFromDisk();
     for (const [key, rec] of this.jobs.entries()) {
       if (this.isExpired(rec)) {
         this.jobs.delete(key);
@@ -237,6 +252,7 @@ export class LocalStoreDatabase {
   }
 
   listJobs(filter: JobListFilter): PaginatedResult<JobEntity> {
+    this.syncFromDisk();
     const all = Array.from(this.jobs.values())
       .filter((r) => !this.isExpired(r) && r.doc.docType === 'JOB')
       .map((r) => r.doc as JobEntity)
@@ -269,6 +285,7 @@ export class LocalStoreDatabase {
   }
 
   getOutbox(outboxId: string, userId: string): OutboxEntity | null {
+    this.syncFromDisk();
     const rec = this.jobs.get(this.jobCompositeKey(userId, outboxId));
     if (!rec || this.isExpired(rec) || rec.doc.docType !== 'OUTBOX') return null;
     return structuredClone(rec.doc);
@@ -289,6 +306,7 @@ export class LocalStoreDatabase {
   }
 
   listPendingOutbox(limit = 50): OutboxEntity[] {
+    this.syncFromDisk();
     return Array.from(this.jobs.values())
       .filter((r) => !this.isExpired(r) && r.doc.docType === 'OUTBOX' && r.doc.status === 'PENDING')
       .map((r) => structuredClone(r.doc as OutboxEntity))
@@ -306,6 +324,7 @@ export class LocalStoreDatabase {
   }
 
   listEventsByJobId(jobId: string): JobExecutionEventEntity[] {
+    this.syncFromDisk();
     return Array.from(this.events.values())
       .filter((r) => !this.isExpired(r) && r.doc.jobId === jobId)
       .map((r) => structuredClone(r.doc))
@@ -331,6 +350,7 @@ export class LocalStoreDatabase {
   }
 
   listWorkers(): WorkerEntity[] {
+    this.syncFromDisk();
     return Array.from(this.workers.values())
       .filter((r) => !this.isExpired(r))
       .map((r) => structuredClone(r.doc))

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PermanentError } from '@azureflow/domain';
+import { PermanentError } from '@cloudpulse/domain';
 import { ProcessorRegistry, type IJobProcessor } from '../src/index.js';
 
 describe('ProcessorRegistry', () => {

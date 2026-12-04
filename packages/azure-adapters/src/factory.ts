@@ -6,9 +6,11 @@ import type {
   IJobEventRepository,
   IJobRepository,
   IQueuePublisher,
+  IRealtimePublisher,
+  ISecretsProvider,
   IUserRepository,
   IWorkerRepository,
-} from '@azureflow/domain';
+} from '@cloudpulse/domain';
 import {
   CosmosIdempotencyRepository,
   CosmosJobEventRepository,
@@ -29,6 +31,12 @@ import {
 } from './local/localStore.js';
 import { AzureServiceBusPublisher } from './servicebus/azureServiceBusPublisher.js';
 import { AzureBlobStorageService } from './storage/azureBlobStorage.js';
+import { AzureSignalRPublisher } from './realtime/azureSignalRPublisher.js';
+import { LocalRealtimePublisher } from './realtime/localRealtimePublisher.js';
+import {
+  AzureKeyVaultSecretsProvider,
+  EnvSecretsProvider,
+} from './secrets/keyVaultSecretsProvider.js';
 
 export interface RepositorySet {
   provider: 'cosmos' | 'local';
@@ -48,6 +56,7 @@ export interface CreateRepositoriesOptions {
   localPersistPath?: string;
 }
 
+/** Instantiate Cosmos DB or local JSON repositories based on `dbProvider`. */
 export async function createRepositories(
   options: CreateRepositoriesOptions,
 ): Promise<RepositorySet> {
@@ -75,10 +84,10 @@ export async function createRepositories(
         aadCredentials: new DefaultAzureCredential(),
       });
 
-  const database = await ensureCosmosDatabaseAndContainers(
-    client,
-    options.cosmosDatabaseName ?? 'azureflow',
-  );
+  const databaseName = options.cosmosDatabaseName ?? 'cloudpulse';
+  const database = options.cosmosKey
+    ? await ensureCosmosDatabaseAndContainers(client, databaseName)
+    : client.database(databaseName);
 
   return {
     provider: 'cosmos',
@@ -97,6 +106,7 @@ export interface CreateBlobStorageOptions {
   localBlobsDir?: string;
 }
 
+/** Instantiate Azure Blob Storage or local filesystem storage based on `storageProvider`. */
 export function createBlobStorage(options: CreateBlobStorageOptions): IBlobStorageService {
   if (options.storageProvider === 'local') {
     return new LocalBlobStorageService(options.localBlobsDir);
@@ -112,15 +122,50 @@ export interface CreateQueuePublisherOptions {
   connectionString?: string;
   fullyQualifiedNamespace?: string;
   topicName?: string;
+  localQueuePersistPath?: string;
 }
 
+/** Instantiate Azure Service Bus or local priority queue publisher based on `queueProvider`. */
 export function createQueuePublisher(options: CreateQueuePublisherOptions): IQueuePublisher {
   if (options.queueProvider === 'local') {
-    return new LocalQueueBus();
+    return new LocalQueueBus({ persistFilePath: options.localQueuePersistPath });
   }
   return new AzureServiceBusPublisher({
     connectionString: options.connectionString,
     fullyQualifiedNamespace: options.fullyQualifiedNamespace,
     topicName: options.topicName,
   });
+}
+
+export interface CreateRealtimePublisherOptions {
+  realtimeProvider: 'signalr' | 'local';
+  signalrConnectionString?: string;
+  signalrHubName?: string;
+  localBridgeEndpointUrl?: string;
+}
+
+/** Instantiate Azure SignalR Serverless or local EventEmitter/HTTP bridge publisher. */
+export function createRealtimePublisher(
+  options: CreateRealtimePublisherOptions,
+): IRealtimePublisher {
+  if (options.realtimeProvider === 'local') {
+    return new LocalRealtimePublisher({ bridgeEndpointUrl: options.localBridgeEndpointUrl });
+  }
+  return new AzureSignalRPublisher({
+    connectionString: options.signalrConnectionString,
+    hubName: options.signalrHubName,
+  });
+}
+
+export interface CreateSecretsProviderOptions {
+  secretsProvider: 'keyvault' | 'env';
+  keyVaultUri?: string;
+}
+
+/** Instantiate Azure Key Vault or environment-variable secrets provider. */
+export function createSecretsProvider(options: CreateSecretsProviderOptions): ISecretsProvider {
+  if (options.secretsProvider === 'keyvault') {
+    return new AzureKeyVaultSecretsProvider({ vaultUri: options.keyVaultUri ?? '' });
+  }
+  return new EnvSecretsProvider();
 }
