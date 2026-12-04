@@ -1,0 +1,28 @@
+{
+  "name": "@azureflow/azure-adapters",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "development": "./src/index.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@azure/cosmos": "^4.10.2",
+    "@azure/identity": "^4.14.1",
+    "@azure/service-bus": "^7.10.0",
+    "@azure/storage-blob": "^12.34.0",
+    "@azureflow/domain": "0.1.0",
+    "@azureflow/telemetry": "0.1.0"
+  }
+}
