@@ -70,6 +70,9 @@ resource jobsContainer 'Microsoft.DocumentDB/databaseAccounts/sqlDatabases/conta
       defaultTtl: -1
       indexingPolicy: {
         indexingMode: 'consistent'
+        includedPaths: [
+          { path: '/*' }
+        ]
         excludedPaths: [
           { path: '/payload/*' }
           { path: '/error/stack/?' }

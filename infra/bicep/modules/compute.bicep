@@ -4,7 +4,9 @@ param uniqueSuffix string
 param tags object
 
 param logAnalyticsCustomerId string
+@secure()
 param logAnalyticsSharedKey string
+@secure()
 param appInsightsConnectionString string
 
 param cosmosAccountName string
@@ -63,14 +65,14 @@ var cosmosDataContributorRoleDefId = resourceId(
 )
 
 resource acr 'Microsoft.ContainerRegistry/registries@2023-07-01' = {
-  name: toLower(take(replace('${prefix}acr${uniqueSuffix}', '-', ''), 50))
+  name: toLower(take('${replace(prefix, '-', '')}acr${uniqueSuffix}', 50))
   location: location
   tags: tags
   sku: {
     name: 'Basic'
   }
   properties: {
-    adminUserEnabled: false
+    adminUserEnabled: true
   }
 }
 
@@ -104,10 +106,17 @@ resource apiApp 'Microsoft.App/containerApps@2024-03-01' = {
         targetPort: 4000
         transport: 'http'
       }
+      secrets: [
+        {
+          name: 'acr-password'
+          value: acr.listCredentials().passwords[0].value
+        }
+      ]
       registries: [
         {
           server: acr.properties.loginServer
-          identity: 'system'
+          username: acr.listCredentials().username
+          passwordSecretRef: 'acr-password'
         }
       ]
     }
@@ -164,10 +173,17 @@ resource webApp 'Microsoft.App/containerApps@2024-03-01' = {
         targetPort: 8080
         transport: 'http'
       }
+      secrets: [
+        {
+          name: 'acr-password'
+          value: acr.listCredentials().passwords[0].value
+        }
+      ]
       registries: [
         {
           server: acr.properties.loginServer
-          identity: 'system'
+          username: acr.listCredentials().username
+          passwordSecretRef: 'acr-password'
         }
       ]
     }
