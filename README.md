@@ -18,6 +18,20 @@ The codebase follows a **Hexagonal (Ports & Adapters)** architecture: pure domai
 
 ---
 
+## Live Deployment (Azure)
+
+| Service | Live Endpoint / Resource | Notes |
+| :--- | :--- | :--- |
+| **Web Dashboard** | https://cloudpulse-web.happyforest-3dee41b6.eastasia.azurecontainerapps.io | Azure Container Apps (`Consumption`, scale-to-zero) |
+| **REST API** | https://cloudpulse-api.happyforest-3dee41b6.eastasia.azurecontainerapps.io | Express + JWT + Key Vault + Managed Identity |
+| **API Health** | https://cloudpulse-api.happyforest-3dee41b6.eastasia.azurecontainerapps.io/health | Verifies live `cosmos`, `servicebus`, `azure` blob, `signalr` providers |
+| **Ops Functions** | `cloudpulse-func-ops-k2h3o4` | `outboxDispatcher` (Cosmos Change Feed) + `dlqMonitor` (`High`/`Normal`/`Low`) |
+| **Worker Functions** | `cloudpulse-func-{high,normal,low}-k2h3o4` | Isolated priority Service Bus consumers (`Y1` Consumption) |
+
+> **Cold-Start Note:** Container Apps (`minReplicas: 0`) and Azure Functions (`Y1` Consumption) scale to zero when idle to minimize cost, so the first request after inactivity may take a few seconds to warm up.
+
+---
+
 ## Architecture Flow
 
 ```text
@@ -82,7 +96,7 @@ Azure Service Bus Standard (Topic: jobs-dispatch)
 | **Frontend** | React 18, TypeScript, Tailwind CSS v4, TanStack Query, React Router, Recharts, `@microsoft/signalr` |
 | **Backend API** | Node.js 22, Express, TypeScript, Zod, JWT, `bcryptjs`, Multer, Helmet, Rate Limiter |
 | **Workers** | Azure Functions v4 (`@azure/functions-extensions-servicebus`), `pdf-lib`, `sharp` |
-| **Azure Cloud** | Cosmos DB (NoSQL Serverless), Service Bus Standard, Blob Storage (Hot LRS), SignalR (`Free_F1` Serverless), Key Vault (Standard), Application Insights, Container Apps (Consumption scale-to-zero) |
+| **Azure Cloud** | Cosmos DB (NoSQL Serverless / Free Tier 1000 RU/s), Service Bus Standard, Blob Storage (Hot LRS), SignalR (`Free_F1` Serverless), Key Vault (Standard), Application Insights, Container Apps (Consumption scale-to-zero), Azure Functions (`Y1`) |
 | **DevOps & Testing** | Docker, Docker Compose, Azure Bicep, GitHub Actions, Vitest, Supertest, Playwright |
 
 ---
@@ -136,15 +150,17 @@ docker compose up --build
 See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for full details.
 
 ```powershell
-# Authenticate Azure CLI
+# Authenticate Azure CLI (device-code flow avoids Windows WAM broker hangs)
 az login --use-device-code
 
 # Deploy full stack from scratch (Bicep + ACR + ACA + 4 Azure Functions)
-.\scripts\deploy-azure.ps1 -ResourceGroup rg-cloudpulse-prod -Location eastus
+.\scripts\deploy-azure.ps1 -ResourceGroup rg-cloudpulse-prod -Location eastasia
 
 # Or deploy compute onto existing Azure Cosmos/ServiceBus/Storage/SignalR/KeyVault resources
-.\scripts\deploy-existing-azure.ps1 -ResourceGroup <your-resource-group>
+.\scripts\deploy-existing-azure.ps1 -ResourceGroup rg-cloudpulse -Location eastasia
 ```
+
+> Both scripts automatically detect local Docker to build & push ACR images when remote ACR Tasks (`az acr build`) are restricted, and include `Microsoft.Azure.Functions.ExtensionBundle` `[4.*, 5.0.0)` for Cosmos DB Change Feed & Service Bus bindings.
 
 ---
 
