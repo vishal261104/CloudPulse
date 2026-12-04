@@ -1,0 +1,11 @@
+{
+  "files": [],
+  "references": [
+    { "path": "./packages/domain" },
+    { "path": "./packages/telemetry" },
+    { "path": "./packages/processors" },
+    { "path": "./packages/azure-adapters" },
+    { "path": "./apps/api" },
+    { "path": "./apps/worker" }
+  ]
+}
