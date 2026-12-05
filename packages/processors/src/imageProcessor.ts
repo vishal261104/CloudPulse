@@ -122,15 +122,6 @@ export class ImageCompressionProcessor implements IJobProcessor {
       primaryFormat = 'webp';
     }
 
-    // Build fallback format order if primary encoding inflates size
-    const fallbackPool: SupportedOutputFormat[] = hasAlpha
-      ? ['webp', 'png']
-      : ['webp', 'jpeg', 'png'];
-    const candidateFormats: SupportedOutputFormat[] = [
-      primaryFormat,
-      ...fallbackPool.filter((f) => f !== primaryFormat),
-    ];
-
     let bestBuffer: Buffer = await this.encodeCandidate(
       ctx.inputBuffer,
       primaryFormat,
@@ -139,35 +130,16 @@ export class ImageCompressionProcessor implements IJobProcessor {
       meta.width,
       config.stripMetadata,
     );
-    let selectedFormat: SupportedOutputFormat = primaryFormat;
+    const selectedFormat: SupportedOutputFormat = primaryFormat;
     let retainedOriginal = false;
 
-    await ctx.reportProgress(70, `Encoded primary candidate (${primaryFormat})`);
+    await ctx.reportProgress(70, `Encoded image (${selectedFormat})`);
     await checkCancellationOrAbort(ctx);
 
-    // If primary candidate did not shrink the image (when not resizing), try alternative formats
-    if (!needsResize && bestBuffer.byteLength >= originalBytes) {
-      for (const altFormat of candidateFormats.slice(1)) {
-        const altBuffer = await this.encodeCandidate(
-          ctx.inputBuffer,
-          altFormat,
-          config.quality,
-          config.maxWidth,
-          meta.width,
-          config.stripMetadata,
-        );
-        if (altBuffer.byteLength < bestBuffer.byteLength) {
-          bestBuffer = altBuffer;
-          selectedFormat = altFormat;
-        }
-      }
-
-      // Never replace the original with a larger output; retain original if already optimal
-      if (bestBuffer.byteLength >= originalBytes) {
-        bestBuffer = ctx.inputBuffer;
-        selectedFormat = originalFormat;
-        retainedOriginal = true;
-      }
+    // If re-encoding in the same format did not shrink the image (when not resizing), retain the original
+    if (!needsResize && selectedFormat === originalFormat && bestBuffer.byteLength >= originalBytes) {
+      bestBuffer = ctx.inputBuffer;
+      retainedOriginal = true;
     }
 
     const outMeta = await sharp(bestBuffer).metadata();

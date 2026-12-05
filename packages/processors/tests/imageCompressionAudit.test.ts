@@ -259,4 +259,34 @@ describe('ImageCompressionProcessor Comprehensive Audit', () => {
     console.warn('\n=== IMAGE COMPRESSION AUDIT RESULTS ===');
     console.warn(JSON.stringify(auditRows, null, 2));
   });
+
+  it('always outputs PNG (never falls back to WebP) when PNG format is requested', async () => {
+    const raw = makePhotoRawBuffer(240, 180);
+
+    // Case 1: Input is a compressed JPEG, user requests PNG -> must return PNG, not WebP
+    const inputJpg = await sharp(raw, { raw: { width: 240, height: 180, channels: 3 } })
+      .jpeg({ quality: 75 })
+      .toBuffer();
+    const jpgToPng = await processor.process(
+      makeCtx(inputJpg, { format: 'png', quality: 80 }),
+    );
+    expect(jpgToPng.outputExtension).toBe('png');
+    expect(jpgToPng.outputMimeType).toBe('image/png');
+    expect(jpgToPng.summary.selectedFormat).toBe('png');
+    expect((await sharp(jpgToPng.outputBuffer).metadata()).format).toBe('png');
+
+    // Case 2: Input is a tiny/already-optimal PNG, user requests PNG at q=100 -> must stay PNG, not switch to WebP
+    const tinyPng = await sharp({
+      create: { width: 16, height: 16, channels: 4, background: { r: 20, g: 120, b: 220, alpha: 1 } },
+    })
+      .png({ compressionLevel: 9 })
+      .toBuffer();
+    const pngToPng = await processor.process(
+      makeCtx(tinyPng, { format: 'png', quality: 100 }),
+    );
+    expect(pngToPng.outputExtension).toBe('png');
+    expect(pngToPng.outputMimeType).toBe('image/png');
+    expect(pngToPng.summary.selectedFormat).toBe('png');
+    expect((await sharp(pngToPng.outputBuffer).metadata()).format).toBe('png');
+  });
 });
