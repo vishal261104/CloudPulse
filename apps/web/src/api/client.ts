@@ -207,6 +207,19 @@ export const jobsApi = {
     );
     return data;
   },
+  submitBatchMultipart: async (formData: FormData, idempotencyKey?: string) => {
+    const { data } = await apiClient.post<{ jobs: Job[]; count: number }>(
+      '/jobs/batch',
+      formData,
+      {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+          ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {}),
+        },
+      },
+    );
+    return data;
+  },
   cancel: async (id: string) => {
     const { data } = await apiClient.post<{ job: Job }>(`/jobs/${id}/cancel`);
     return data.job;

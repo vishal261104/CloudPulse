@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { UploadCloud } from 'lucide-react';
+import { UploadCloud, X } from 'lucide-react';
 import { extractApiErrorMessage, jobsApi } from '../api/client.ts';
 import { ErrorBanner } from '../components/FeedbackStates.tsx';
 import { useToast } from '../context/ToastContext.tsx';
@@ -22,7 +22,12 @@ export function SubmitJobPage() {
   const [scheduledAt, setScheduledAt] = useState('');
   const [idempotencyKey, setIdempotencyKey] = useState(() => `web_${crypto.randomUUID()}`);
   const [file, setFile] = useState<File | null>(null);
+  const [batchFiles, setBatchFiles] = useState<File[]>([]);
   const [validationError, setValidationError] = useState<string | null>(null);
+
+  const hasUploadedFile = mode === 'single' ? Boolean(file) : batchFiles.length > 0;
+  const effectiveBatchCount =
+    mode === 'batch' && batchFiles.length > 1 ? batchFiles.length : batchCount;
 
   // Per-type configuration state
   const [pdfOp, setPdfOp] = useState('extract_text');
@@ -59,7 +64,7 @@ export function SubmitJobPage() {
       } else if (jobType === 'CSV_PROCESSING') {
         payload = {
           operation: csvOp,
-          ...(!file && csvInline ? { inlineCsv: csvInline } : {}),
+          ...(!hasUploadedFile && csvInline ? { inlineCsv: csvInline } : {}),
         };
       } else if (jobType === 'BULK_EMAIL_SIMULATION') {
         const recipients = emailRecipients
@@ -77,14 +82,14 @@ export function SubmitJobPage() {
           targetFormat: txFormat,
           uppercase: txUppercase,
           trimWhitespace: true,
-          ...(!file && txInline ? { inlineContent: txInline } : {}),
+          ...(!hasUploadedFile && txInline ? { inlineContent: txInline } : {}),
         };
       }
 
       const isoScheduled = scheduledAt ? new Date(scheduledAt).toISOString() : undefined;
 
       if (mode === 'batch') {
-        const items = Array.from({ length: batchCount }, (_, idx) => ({
+        const items = Array.from({ length: effectiveBatchCount }, (_, idx) => ({
           jobType,
           jobName: `${jobName.trim()}-${idx + 1}`,
           priority,
@@ -92,6 +97,20 @@ export function SubmitJobPage() {
           ...(isoScheduled ? { scheduledAt: isoScheduled } : {}),
           payload,
         }));
+
+        if (batchFiles.length > 0) {
+          const form = new FormData();
+          form.append('jobs', JSON.stringify(items));
+          for (const batchFile of batchFiles) {
+            form.append('files', batchFile);
+          }
+          const batchRes = await jobsApi.submitBatchMultipart(
+            form,
+            idempotencyKey || undefined,
+          );
+          return { batch: batchRes, single: null };
+        }
+
         const batchRes = await jobsApi.submitBatch(items, idempotencyKey || undefined);
         return { batch: batchRes, single: null };
       }
@@ -159,13 +178,13 @@ export function SubmitJobPage() {
       return;
     }
 
-    if (mode === 'single' && (jobType === 'PDF_PROCESSING' || jobType === 'IMAGE_COMPRESSION') && !file) {
-      setValidationError(`${jobType} requires an uploaded file.`);
+    if ((jobType === 'PDF_PROCESSING' || jobType === 'IMAGE_COMPRESSION') && !hasUploadedFile) {
+      setValidationError(`${jobType} requires at least one uploaded file.`);
       return;
     }
 
-    if (mode === 'batch' && (jobType === 'PDF_PROCESSING' || jobType === 'IMAGE_COMPRESSION')) {
-      setValidationError('Batch mode supports inline JSON payloads (CSV, Bulk Email, or File Transformation).');
+    if (mode === 'batch' && batchFiles.length > 20) {
+      setValidationError('Batch upload supports at most 20 files per submission.');
       return;
     }
 
@@ -188,7 +207,11 @@ export function SubmitJobPage() {
         <div className="inline-flex rounded-lg border border-slate-300 dark:border-slate-700 p-0.5 text-xs font-medium">
           <button
             type="button"
-            onClick={() => setMode('single')}
+            onClick={() => {
+              setMode('single');
+              setBatchFiles([]);
+              setValidationError(null);
+            }}
             className={`rounded-md px-3 py-1.5 transition-colors ${
               mode === 'single'
                 ? 'bg-cyan-500 text-slate-950 font-semibold'
@@ -202,9 +225,7 @@ export function SubmitJobPage() {
             onClick={() => {
               setMode('batch');
               setFile(null);
-              if (jobType === 'PDF_PROCESSING' || jobType === 'IMAGE_COMPRESSION') {
-                setJobType('CSV_PROCESSING');
-              }
+              setValidationError(null);
             }}
             className={`rounded-md px-3 py-1.5 transition-colors ${
               mode === 'batch'
@@ -253,15 +274,13 @@ export function SubmitJobPage() {
               onChange={(e) => {
                 setJobType(e.target.value as JobType);
                 setFile(null);
+                setBatchFiles([]);
+                setValidationError(null);
               }}
               className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3.5 py-2 text-sm focus:border-sky-500 focus:outline-none"
             >
-              <option value="PDF_PROCESSING" disabled={mode === 'batch'}>
-                PDF Processing{mode === 'batch' ? ' (Single only)' : ''}
-              </option>
-              <option value="IMAGE_COMPRESSION" disabled={mode === 'batch'}>
-                Image Compression{mode === 'batch' ? ' (Single only)' : ''}
-              </option>
+              <option value="PDF_PROCESSING">PDF Processing</option>
+              <option value="IMAGE_COMPRESSION">Image Compression</option>
               <option value="CSV_PROCESSING">CSV Processing</option>
               <option value="BULK_EMAIL_SIMULATION">Bulk Email Simulation</option>
               <option value="FILE_TRANSFORMATION">File Transformation</option>
@@ -271,16 +290,21 @@ export function SubmitJobPage() {
           {mode === 'batch' && (
             <div className="sm:col-span-2">
               <label htmlFor="batch-count" className="block text-xs font-medium text-slate-500 dark:text-slate-300 mb-1.5">
-                Batch Size (2–20 identical template jobs)
+                {batchFiles.length > 1
+                  ? `Batch Size (${batchFiles.length} uploaded files — 1 job per file)`
+                  : batchFiles.length === 1
+                    ? `Batch Size (2–20 jobs sharing ${batchFiles[0]!.name})`
+                    : 'Batch Size (2–20 identical template jobs)'}
               </label>
               <input
                 id="batch-count"
                 type="number"
                 min={2}
                 max={20}
-                value={batchCount}
+                disabled={batchFiles.length > 1}
+                value={effectiveBatchCount}
                 onChange={(e) => setBatchCount(Math.min(20, Math.max(2, Number(e.target.value) || 2)))}
-                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3.5 py-2 text-sm focus:border-sky-500 focus:outline-none"
+                className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-transparent px-3.5 py-2 text-sm focus:border-sky-500 focus:outline-none disabled:opacity-60"
               />
             </div>
           )}
@@ -417,7 +441,7 @@ export function SubmitJobPage() {
                   <option value="validate">Validate</option>
                 </select>
               </div>
-              {!file && (
+              {!hasUploadedFile && (
                 <div>
                   <label className="block text-xs font-medium mb-1">
                     Inline CSV (if no file uploaded)
@@ -511,7 +535,7 @@ export function SubmitJobPage() {
                   Uppercase text
                 </label>
               </div>
-              {!file && (
+              {!hasUploadedFile && (
                 <div>
                   <label className="block text-xs font-medium mb-1">
                     Inline Content (if no file uploaded)
@@ -527,25 +551,85 @@ export function SubmitJobPage() {
             </div>
           )}
 
-          {mode === 'single' && jobType !== 'BULK_EMAIL_SIMULATION' && (
+          {jobType !== 'BULK_EMAIL_SIMULATION' && (
             <div>
-              <label className="block text-xs font-medium mb-1.5">
-                Input File{' '}
-                {jobType === 'PDF_PROCESSING' || jobType === 'IMAGE_COMPRESSION'
-                  ? '(Required)'
-                  : '(Optional)'}
-              </label>
+              <div className="flex items-center justify-between mb-1.5">
+                <label className="block text-xs font-medium">
+                  {mode === 'batch' ? 'Input File(s)' : 'Input File'}{' '}
+                  {jobType === 'PDF_PROCESSING' || jobType === 'IMAGE_COMPRESSION'
+                    ? '(Required)'
+                    : mode === 'batch'
+                      ? '(Optional — upload 1 shared file or 2–20 files)'
+                      : '(Optional)'}
+                </label>
+                {hasUploadedFile && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFile(null);
+                      setBatchFiles([]);
+                    }}
+                    className="text-xs text-slate-500 hover:text-rose-500"
+                  >
+                    Clear {mode === 'batch' && batchFiles.length > 1 ? 'all' : 'file'}
+                  </button>
+                )}
+              </div>
               <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-5 hover:border-sky-500">
                 <UploadCloud className="h-6 w-6 text-sky-400 mb-1.5" />
-                <span className="text-xs font-medium">
-                  {file ? `${file.name} (${Math.round(file.size / 1024)} KB)` : 'Click to attach file'}
+                <span className="text-xs font-medium text-center">
+                  {mode === 'single'
+                    ? file
+                      ? `${file.name} (${Math.round(file.size / 1024)} KB)`
+                      : 'Click to attach file'
+                    : batchFiles.length > 0
+                      ? `${batchFiles.length} file${batchFiles.length > 1 ? 's' : ''} attached — click to replace`
+                      : 'Click to attach 1 shared file or multiple files (up to 20)'}
                 </span>
-                <input
-                  type="file"
-                  className="hidden"
-                  onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-                />
+                {mode === 'batch' ? (
+                  <input
+                    type="file"
+                    multiple
+                    className="hidden"
+                    onChange={(e) => {
+                      const selected = Array.from(e.target.files ?? []);
+                      setBatchFiles(selected);
+                      setValidationError(null);
+                    }}
+                  />
+                ) : (
+                  <input
+                    type="file"
+                    className="hidden"
+                    onChange={(e) => {
+                      setFile(e.target.files?.[0] ?? null);
+                      setValidationError(null);
+                    }}
+                  />
+                )}
               </label>
+
+              {mode === 'batch' && batchFiles.length > 0 && (
+                <ul className="mt-2.5 flex flex-wrap gap-2">
+                  {batchFiles.map((f, idx) => (
+                    <li
+                      key={`${f.name}-${idx}`}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 px-2.5 py-1 text-xs"
+                    >
+                      <span className="max-w-[200px] truncate">{f.name}</span>
+                      <span className="text-slate-400">({Math.max(1, Math.round(f.size / 1024))} KB)</span>
+                      <button
+                        type="button"
+                        aria-label={`Remove ${f.name}`}
+                        onClick={() => setBatchFiles((prev) => prev.filter((_, i) => i !== idx))}
+                        className="text-slate-400 hover:text-rose-500"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           )}
         </div>
@@ -589,7 +673,7 @@ export function SubmitJobPage() {
             {mutation.isPending
               ? 'Submitting...'
               : mode === 'batch'
-                ? `Submit Batch (${batchCount} Jobs)`
+                ? `Submit Batch (${effectiveBatchCount} Jobs)`
                 : 'Submit Job'}
           </button>
         </div>

@@ -32,30 +32,64 @@ function parseMultipartBody(req: Request): unknown {
   };
 }
 
+function parseBatchMultipartBody(req: Request): unknown {
+  if (!req.is('multipart/form-data')) {
+    return req.body;
+  }
+  const rawJobs = req.body?.jobs;
+  if (typeof rawJobs === 'string' && rawJobs.trim().length > 0) {
+    try {
+      return { jobs: JSON.parse(rawJobs) };
+    } catch {
+      throw new ValidationError('Multipart field "jobs" must be valid JSON');
+    }
+  }
+  return { jobs: rawJobs };
+}
+
+function toUploadedFile(file: Express.Multer.File) {
+  return {
+    originalName: file.originalname,
+    mimeType: file.mimetype,
+    buffer: file.buffer,
+    sizeBytes: file.size,
+  };
+}
+
+function withMultipartMiddleware(
+  mw: (req: Request, res: Response, callback: (err?: unknown) => void) => void,
+) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    if (!req.is('multipart/form-data')) {
+      next();
+      return;
+    }
+    mw(req, res, (err) => {
+      if (err instanceof multer.MulterError) {
+        next(new ValidationError(`File upload error: ${err.message}`));
+        return;
+      }
+      next(err);
+    });
+  };
+}
+
 export function createJobRouter(jobService: JobService, env: ApiEnv): Router {
   const router = Router();
   const upload = multer({
     storage: multer.memoryStorage(),
     limits: { fileSize: env.MAX_UPLOAD_SIZE_BYTES, files: 1 },
   });
+  const batchUpload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: env.MAX_UPLOAD_SIZE_BYTES, files: 20 },
+  });
 
   router.use(requireAuth(env));
 
   router.post(
     '/',
-    (req: Request, res: Response, next: NextFunction) => {
-      if (req.is('multipart/form-data')) {
-        upload.single('file')(req, res, (err) => {
-          if (err instanceof multer.MulterError) {
-            next(new ValidationError(`File upload error: ${err.message}`));
-            return;
-          }
-          next(err);
-        });
-        return;
-      }
-      next();
-    },
+    withMultipartMiddleware(upload.single('file')),
     async (req: Request, res: Response, next: NextFunction) => {
       try {
         const auth = getAuthContext(res);
@@ -63,14 +97,7 @@ export function createJobRouter(jobService: JobService, env: ApiEnv): Router {
         const idempotencyKey = req.header('idempotency-key');
         const bodyInput = parseMultipartBody(req);
 
-        const file = req.file
-          ? {
-              originalName: req.file.originalname,
-              mimeType: req.file.mimetype,
-              buffer: req.file.buffer,
-              sizeBytes: req.file.size,
-            }
-          : null;
+        const file = req.file ? toUploadedFile(req.file) : null;
 
         const result = await jobService.submitJob(
           auth,
@@ -90,35 +117,61 @@ export function createJobRouter(jobService: JobService, env: ApiEnv): Router {
     },
   );
 
-  router.post('/batch', async (req: Request, res: Response, next: NextFunction) => {
-    try {
-      const parsed = batchSubmitSchema.safeParse(req.body);
-      if (!parsed.success) {
-        throw new ValidationError('Invalid batch submission payload', {
-          issues: parsed.error.issues,
-        });
-      }
-      const auth = getAuthContext(res);
-      const correlationId = (res.locals.correlationId as string) ?? 'corr_unknown';
-      const baseKey = req.header('idempotency-key');
+  router.post(
+    '/batch',
+    withMultipartMiddleware(batchUpload.array('files', 20)),
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const rawBody = parseBatchMultipartBody(req);
+        const parsed = batchSubmitSchema.safeParse(rawBody);
+        if (!parsed.success) {
+          throw new ValidationError('Invalid batch submission payload', {
+            issues: parsed.error.issues,
+          });
+        }
 
-      const results = [];
-      for (let i = 0; i < parsed.data.jobs.length; i++) {
-        const itemKey = baseKey ? `${baseKey}_item_${i}` : undefined;
-        const result = await jobService.submitJob(
-          auth,
-          parsed.data.jobs[i],
-          null,
-          itemKey,
-          correlationId,
-        );
-        results.push(result.job);
+        const uploadedFiles = Array.isArray(req.files)
+          ? req.files.map(toUploadedFile)
+          : [];
+        const jobCount = parsed.data.jobs.length;
+        if (
+          uploadedFiles.length !== 0 &&
+          uploadedFiles.length !== 1 &&
+          uploadedFiles.length !== jobCount
+        ) {
+          throw new ValidationError(
+            `Uploaded file count (${uploadedFiles.length}) must be 0, 1 (shared across batch), or match batch size (${jobCount})`,
+          );
+        }
+
+        const auth = getAuthContext(res);
+        const correlationId = (res.locals.correlationId as string) ?? 'corr_unknown';
+        const baseKey = req.header('idempotency-key');
+
+        const results = [];
+        for (let i = 0; i < jobCount; i++) {
+          const itemKey = baseKey ? `${baseKey}_item_${i}` : undefined;
+          const fileForItem =
+            uploadedFiles.length === 0
+              ? null
+              : uploadedFiles.length === 1
+                ? uploadedFiles[0]!
+                : uploadedFiles[i]!;
+          const result = await jobService.submitJob(
+            auth,
+            parsed.data.jobs[i],
+            fileForItem,
+            itemKey,
+            correlationId,
+          );
+          results.push(result.job);
+        }
+        res.status(202).json({ jobs: results, count: results.length });
+      } catch (err) {
+        next(err);
       }
-      res.status(202).json({ jobs: results, count: results.length });
-    } catch (err) {
-      next(err);
-    }
-  });
+    },
+  );
 
   router.get('/', async (req: Request, res: Response, next: NextFunction) => {
     try {

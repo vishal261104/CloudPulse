@@ -423,4 +423,113 @@ describe('Phase 5: Job Submission & Management APIs', () => {
     expect(limited.status).toBe(429);
     expect(limited.body.error.code).toBe('RATE_LIMIT_EXCEEDED');
   });
+
+  it('supports multipart batch file uploads for CSV processing and file transformation', async () => {
+    const { app, userAToken } = await makeContext();
+
+    // 1. Multi-file 1-to-1 batch CSV upload
+    const csvBatchRes = await request(app)
+      .post('/api/v1/jobs/batch')
+      .set('Authorization', `Bearer ${userAToken}`)
+      .field(
+        'jobs',
+        JSON.stringify([
+          {
+            jobType: 'CSV_PROCESSING',
+            jobName: 'CSV Batch 1',
+            priority: 'NORMAL',
+            payload: { operation: 'normalize' },
+          },
+          {
+            jobType: 'CSV_PROCESSING',
+            jobName: 'CSV Batch 2',
+            priority: 'HIGH',
+            payload: { operation: 'aggregate' },
+          },
+        ]),
+      )
+      .attach('files', Buffer.from('dept,amt\neng,10\n'), {
+        filename: 'one.csv',
+        contentType: 'text/csv',
+      })
+      .attach('files', Buffer.from('dept,amt\nsales,20\n'), {
+        filename: 'two.csv',
+        contentType: 'text/csv',
+      });
+
+    expect(csvBatchRes.status).toBe(202);
+    expect(csvBatchRes.body.count).toBe(2);
+    expect(csvBatchRes.body.jobs[0].inputFile.blobPath).toContain('one.csv');
+    expect(csvBatchRes.body.jobs[1].inputFile.blobPath).toContain('two.csv');
+
+    // 2. Single shared file across multiple FILE_TRANSFORMATION batch jobs
+    const txBatchRes = await request(app)
+      .post('/api/v1/jobs/batch')
+      .set('Authorization', `Bearer ${userAToken}`)
+      .field(
+        'jobs',
+        JSON.stringify([
+          {
+            jobType: 'FILE_TRANSFORMATION',
+            jobName: 'TX Batch 1',
+            priority: 'LOW',
+            payload: { targetFormat: 'json', uppercase: false, trimWhitespace: true },
+          },
+          {
+            jobType: 'FILE_TRANSFORMATION',
+            jobName: 'TX Batch 2',
+            priority: 'LOW',
+            payload: { targetFormat: 'json', uppercase: false, trimWhitespace: true },
+          },
+        ]),
+      )
+      .attach('files', Buffer.from('line1\nline2\n'), {
+        filename: 'shared.txt',
+        contentType: 'text/plain',
+      });
+
+    expect(txBatchRes.status).toBe(202);
+    expect(txBatchRes.body.count).toBe(2);
+    expect(txBatchRes.body.jobs[0].inputFile.blobPath).toContain('shared.txt');
+    expect(txBatchRes.body.jobs[1].inputFile.blobPath).toContain('shared.txt');
+
+    // 3. Mismatched file count vs batch size returns 400
+    const mismatchRes = await request(app)
+      .post('/api/v1/jobs/batch')
+      .set('Authorization', `Bearer ${userAToken}`)
+      .field(
+        'jobs',
+        JSON.stringify([
+          {
+            jobType: 'CSV_PROCESSING',
+            jobName: 'Mismatch 1',
+            priority: 'NORMAL',
+            payload: { operation: 'normalize' },
+          },
+          {
+            jobType: 'CSV_PROCESSING',
+            jobName: 'Mismatch 2',
+            priority: 'NORMAL',
+            payload: { operation: 'normalize' },
+          },
+          {
+            jobType: 'CSV_PROCESSING',
+            jobName: 'Mismatch 3',
+            priority: 'NORMAL',
+            payload: { operation: 'normalize' },
+          },
+        ]),
+      )
+      .attach('files', Buffer.from('a\n1\n'), {
+        filename: 'f1.csv',
+        contentType: 'text/csv',
+      })
+      .attach('files', Buffer.from('a\n2\n'), {
+        filename: 'f2.csv',
+        contentType: 'text/csv',
+      });
+
+    expect(mismatchRes.status).toBe(400);
+    expect(mismatchRes.body.error.code).toBe('VALIDATION_ERROR');
+  });
 });
